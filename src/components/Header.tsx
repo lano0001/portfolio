@@ -1,13 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import clsx from "clsx";
 import { site } from "@/data/site.config";
 import { smoothScrollTo } from "@/lib/smoothScroll";
 import { AnimatePresence, motion } from "framer-motion";
 
-// Union af gyldige nav-ids fra din config
 type NavId = (typeof site.nav)[number]["id"];
 
 export default function Header() {
@@ -22,34 +20,24 @@ export default function Header() {
   const headerRef = useRef<HTMLElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
-  // stabile ids (ellers bliver det en ny array på hver render)
   const ids = useMemo(() => site.nav.map((n) => n.id) as NavId[], []);
   const isNavId = useCallback(
     (x: string): x is NavId => (ids as readonly string[]).includes(x),
     [ids]
   );
 
-  // Aktivt menupunkt efter viewport-center (robust m. pinned sektioner)
   useEffect(() => {
     let sections = ids
       .map((id) => document.getElementById(id))
       .filter(Boolean) as HTMLElement[];
-
     let ticking = false;
     const updateActiveByCenter = () => {
       ticking = false;
-
       const doc = document.documentElement;
       const bottomGap =
         doc.scrollHeight - (window.scrollY + window.innerHeight);
-      if (bottomGap <= 2) {
-        setActive(ids[ids.length - 1]);
-        return;
-      }
-      if (window.scrollY <= 1) {
-        setActive(ids[0]);
-        return;
-      }
+      if (bottomGap <= 2) return setActive(ids[ids.length - 1]);
+      if (window.scrollY <= 1) return setActive(ids[0]);
 
       const center = window.innerHeight / 2;
       let bestId: NavId = activeRef.current;
@@ -64,7 +52,6 @@ export default function Header() {
         if (contains) {
           if (isNavId(el.id)) {
             bestId = el.id;
-            bestDist = 0;
             break;
           }
         } else if (dist < bestDist && isNavId(el.id)) {
@@ -72,7 +59,6 @@ export default function Header() {
           bestDist = dist;
         }
       }
-
       setActive(bestId);
     };
 
@@ -82,13 +68,9 @@ export default function Header() {
         requestAnimationFrame(updateActiveByCenter);
       }
     };
-
-    // init + lyttere
     updateActiveByCenter();
     window.addEventListener("scroll", onScrollOrResize, { passive: true });
     window.addEventListener("resize", onScrollOrResize);
-
-    // re-cache sektioner hvis noget ændrer layout (orientering)
     const recache = () => {
       sections = ids
         .map((id) => document.getElementById(id))
@@ -96,7 +78,6 @@ export default function Header() {
       onScrollOrResize();
     };
     window.addEventListener("orientationchange", recache);
-
     return () => {
       window.removeEventListener("scroll", onScrollOrResize);
       window.removeEventListener("resize", onScrollOrResize);
@@ -104,18 +85,13 @@ export default function Header() {
     };
   }, [ids, isNavId]);
 
-  // Mål header-højde til mobilpanelets max-height
   useEffect(() => {
-    const measure = () => {
-      const h = headerRef.current?.offsetHeight ?? 96;
-      setHdrH(h);
-    };
+    const measure = () => setHdrH(headerRef.current?.offsetHeight ?? 96);
     measure();
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
   }, []);
 
-  // Luk mobilmenu på klik udenfor + ESC + skift til desktop
   useEffect(() => {
     const onDoc = (e: MouseEvent) => {
       if (!open) return;
@@ -138,10 +114,8 @@ export default function Header() {
     };
   }, [open]);
 
-  // Lås body-scroll når menuen er åben (mobil)
   useEffect(() => {
     if (!open) return;
-
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
@@ -149,7 +123,6 @@ export default function Header() {
     };
   }, [open]);
 
-  // Smooth anchor-scroll
   const goTo = (id: NavId) => (e: React.MouseEvent) => {
     e.preventDefault();
     const headerH = headerRef.current?.offsetHeight ?? 96;
@@ -163,20 +136,16 @@ export default function Header() {
       ref={headerRef}
       className="sticky top-0 z-[90] isolate border-b border-white/5 bg-black"
     >
-      <nav className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 md:px-6 md:py-4">
-        {/* Brand */}
-        <Link
-          href="#hero"
-          onClick={goTo("hero")}
-          className="font-semibold tracking-wide"
-        >
-          {"<"}
-          <span className="text-[--color-accent]">MD</span>
-          {"/>"}
-        </Link>
+      {/* Mobile: 2 cols [spacer | burger], Desktop: 3 cols [spacer | center nav | burger-col (empty)] */}
+      <nav
+        className="mx-auto grid max-w-6xl items-center px-4 py-3 md:px-6 md:py-4
+                      grid-cols-[1fr_auto] md:grid-cols-[1fr_auto_1fr]"
+      >
+        {/* left spacer (empty) */}
+        <div aria-hidden />
 
-        {/* Desktop nav */}
-        <ul className="hidden gap-2 md:flex md:gap-4">
+        {/* center desktop nav */}
+        <ul className="hidden justify-center gap-2 md:flex md:gap-4 md:col-start-2">
           {site.nav.map(({ id, label }) => (
             <li key={id}>
               <a
@@ -196,45 +165,46 @@ export default function Header() {
           ))}
         </ul>
 
-        {/* Mobile: hamburger */}
-        <button
-          className="inline-flex items-center justify-center rounded-lg border border-white/10 bg-zinc-900 p-2 text-white/90 outline-none transition hover:bg-zinc-800 focus-visible:ring-2 focus-visible:ring-[--color-accent] md:hidden"
-          aria-label="Menu"
-          aria-expanded={open}
-          aria-controls="mobile-menu"
-          onClick={() => setOpen((v) => !v)}
-        >
-          {/* Ikon skifter mellem hamburger og kryds */}
-          <svg
-            viewBox="0 0 24 24"
-            className={clsx(
-              "h-5 w-5 transition-transform duration-300",
-              open ? "scale-0" : "scale-100"
-            )}
-            aria-hidden
+        {/* right mobile hamburger */}
+        <div className="justify-self-end md:col-start-3 md:hidden">
+          <button
+            className="inline-flex items-center justify-center rounded-lg border border-white/10 bg-zinc-900 p-2 text-white/90 outline-none transition hover:bg-zinc-800 focus-visible:ring-2 focus-visible:ring-[--color-accent]"
+            aria-label="Menu"
+            aria-expanded={open}
+            aria-controls="mobile-menu"
+            onClick={() => setOpen((v) => !v)}
           >
-            <path
-              fill="currentColor"
-              d="M3 6h18v2H3V6Zm0 5h18v2H3v-2Zm0 5h18v2H3v-2Z"
-            />
-          </svg>
-          <svg
-            viewBox="0 0 24 24"
-            className={clsx(
-              "absolute h-5 w-5 transition-transform duration-300",
-              open ? "scale-100" : "scale-0"
-            )}
-            aria-hidden
-          >
-            <path
-              fill="currentColor"
-              d="M18.3 5.71 12 12.01l-6.3-6.3-1.41 1.41 6.3 6.3-6.3 6.3 1.41 1.41 6.3-6.3 6.29 6.3 1.42-1.41-6.3-6.3 6.3-6.3-1.42-1.41Z"
-            />
-          </svg>
-        </button>
+            <svg
+              viewBox="0 0 24 24"
+              className={clsx(
+                "h-5 w-5 transition-transform duration-300",
+                open ? "scale-0" : "scale-100"
+              )}
+              aria-hidden
+            >
+              <path
+                fill="currentColor"
+                d="M3 6h18v2H3V6Zm0 5h18v2H3v-2Zm0 5h18v2H3v-2Z"
+              />
+            </svg>
+            <svg
+              viewBox="0 0 24 24"
+              className={clsx(
+                "absolute h-5 w-5 transition-transform duration-300",
+                open ? "scale-100" : "scale-0"
+              )}
+              aria-hidden
+            >
+              <path
+                fill="currentColor"
+                d="M18.3 5.71 12 12.01l-6.3-6.3-1.41 1.41 6.3 6.3-6.3 6.3 1.41 1.41 6.3-6.3 6.29 6.3 1.42-1.41-6.3-6.3 6.3-6.3-1.42-1.41Z"
+              />
+            </svg>
+          </button>
+        </div>
       </nav>
 
-      {/* Mobile dropdown som FIXED overlay (SOLID farver, egen scroll) */}
+      {/* Mobile dropdown (unchanged) */}
       <AnimatePresence>
         {open && (
           <motion.div
