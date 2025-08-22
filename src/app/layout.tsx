@@ -3,8 +3,8 @@ import "./globals.css";
 import Header from "@/components/Header";
 
 export const metadata: Metadata = {
-  title: "Portfolio – sort baggrund",
-  description: "Portfolio uden diagonal baggrund",
+  title: "Portfolio",
+  description: "Portfolio hjemmeside",
 };
 
 export default function RootLayout({
