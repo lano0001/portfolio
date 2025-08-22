@@ -8,8 +8,8 @@ export default function SitePreview({
   url,
   className,
   alt = "Website preview",
-  allowLiveIframe = false, // set true if you want a button to open live iframe
-  showHostBadge = true, // set false to hide the domain badge completely
+  allowLiveIframe = false,
+  showHostBadge = true,
 }: {
   url: string;
   className?: string;
@@ -22,7 +22,6 @@ export default function SitePreview({
   const [img, setImg] = useState<string | null>(null);
   const [showIframe, setShowIframe] = useState(false);
 
-  // Lazy activate when card enters viewport
   useEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
@@ -39,7 +38,6 @@ export default function SitePreview({
     return () => io.disconnect();
   }, []);
 
-  // Fetch OG image once in view
   useEffect(() => {
     if (!inView) return;
     let alive = true;
@@ -75,9 +73,7 @@ export default function SitePreview({
         "relative overflow-hidden rounded-xl aspect-[16/9] border border-white/10 bg-white/5",
         className
       )}
-      style={{ contentVisibility: "auto" as any }}
     >
-      {/* Content */}
       {img && !showIframe ? (
         <Image
           src={img}
@@ -97,23 +93,22 @@ export default function SitePreview({
           loading="lazy"
         />
       ) : (
-        // Lightweight placeholder with subtle vignette (no centered URL)
         <div className="absolute inset-0 bg-gradient-to-br from-zinc-900 to-black" />
       )}
 
-      {/* Bottom-left host badge (instead of centered) */}
       {showHostBadge && host && (
         <div className="absolute left-3 bottom-3 rounded-lg border border-white/10 bg-black/50 px-3 py-1 text-xs text-white/75 backdrop-blur">
           {host}
         </div>
       )}
 
-      {/* Optional button to load live iframe on demand */}
       {allowLiveIframe && !showIframe && (
         <button
           onClick={() => setShowIframe(true)}
           className="absolute right-3 top-3 rounded-md border border-white/15 bg-black/50 px-2 py-1 text-xs text-white/80 backdrop-blur hover:bg-black/60"
-        ></button>
+        >
+          Åbn live preview
+        </button>
       )}
     </div>
   );

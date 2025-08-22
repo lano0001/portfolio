@@ -3,7 +3,6 @@
 import Section from "./Section";
 import { motion } from "framer-motion";
 import clsx from "clsx";
-import { smoothScrollTo } from "@/lib/smoothScroll";
 import Link from "next/link";
 
 export default function About() {

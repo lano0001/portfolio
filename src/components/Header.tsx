@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import clsx from "clsx";
 import { site } from "@/data/site.config";
 import { smoothScrollTo } from "@/lib/smoothScroll";
@@ -12,14 +12,22 @@ type NavId = (typeof site.nav)[number]["id"];
 
 export default function Header() {
   const [active, setActive] = useState<NavId>(site.nav[0].id);
+  const activeRef = useRef(active);
+  useEffect(() => {
+    activeRef.current = active;
+  }, [active]);
+
   const [open, setOpen] = useState(false);
   const [hdrH, setHdrH] = useState(96);
   const headerRef = useRef<HTMLElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
-  const ids = site.nav.map((n) => n.id) as NavId[];
-  const isNavId = (x: string): x is NavId =>
-    (ids as readonly string[]).includes(x);
+  // stabile ids (ellers bliver det en ny array på hver render)
+  const ids = useMemo(() => site.nav.map((n) => n.id) as NavId[], []);
+  const isNavId = useCallback(
+    (x: string): x is NavId => (ids as readonly string[]).includes(x),
+    [ids]
+  );
 
   // Aktivt menupunkt efter viewport-center (robust m. pinned sektioner)
   useEffect(() => {
@@ -34,11 +42,17 @@ export default function Header() {
       const doc = document.documentElement;
       const bottomGap =
         doc.scrollHeight - (window.scrollY + window.innerHeight);
-      if (bottomGap <= 2) return setActive(ids[ids.length - 1]);
-      if (window.scrollY <= 1) return setActive(ids[0]);
+      if (bottomGap <= 2) {
+        setActive(ids[ids.length - 1]);
+        return;
+      }
+      if (window.scrollY <= 1) {
+        setActive(ids[0]);
+        return;
+      }
 
       const center = window.innerHeight / 2;
-      let bestId: NavId = active;
+      let bestId: NavId = activeRef.current;
       let bestDist = Infinity;
 
       for (const el of sections) {
@@ -69,10 +83,12 @@ export default function Header() {
       }
     };
 
+    // init + lyttere
     updateActiveByCenter();
     window.addEventListener("scroll", onScrollOrResize, { passive: true });
     window.addEventListener("resize", onScrollOrResize);
 
+    // re-cache sektioner hvis noget ændrer layout (orientering)
     const recache = () => {
       sections = ids
         .map((id) => document.getElementById(id))
@@ -86,7 +102,7 @@ export default function Header() {
       window.removeEventListener("resize", onScrollOrResize);
       window.removeEventListener("orientationchange", recache);
     };
-  }, [ids, active]);
+  }, [ids, isNavId]);
 
   // Mål header-højde til mobilpanelets max-height
   useEffect(() => {
@@ -128,9 +144,8 @@ export default function Header() {
 
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-
     return () => {
-      document.body.style.overflow = prevOverflow; // <- ingen return value
+      document.body.style.overflow = prevOverflow;
     };
   }, [open]);
 
